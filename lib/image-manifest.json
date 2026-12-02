@@ -382,5 +382,17 @@
   "/work/sign-in-cover.png": {
     "width": 1679,
     "height": 1259
+  },
+  "/work/steeds-app-icon.png": {
+    "width": 1200,
+    "height": 1200
+  },
+  "/work/steeds-gearing.png": {
+    "width": 1080,
+    "height": 1350
+  },
+  "/work/steeds-intro.png": {
+    "width": 1080,
+    "height": 1350
   }
 }

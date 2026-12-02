@@ -23,6 +23,8 @@ import type { Case } from "../../lib/work";
 import DesignSystemCase from "../work/_cases/design-system";
 import DesignSystemCover from "../work/_cases/design-system-cover";
 import SignInCase from "../work/_cases/sign-in";
+import SteedsCase from "../work/_cases/steeds";
+import SteedsCover from "../work/_cases/steeds-cover";
 import LockIcon from "./LockIcon";
 import LoopVideo from "./LoopVideo";
 import PinModal from "./PinModal";
@@ -112,6 +114,34 @@ const CASES: Case[] = [
       "Moved documentation to where engineers and agents read it",
     ],
     Detail: DesignSystemCase,
+    wide: true,
+  },
+  {
+    id: "steeds",
+    kicker: "Side project",
+    title: "Steeds",
+    /*
+      The Steeds logo animation, full bleed. Portrait like the two covers
+      before it, so the three cards share a height.
+    */
+    Cover: SteedsCover,
+    /*
+      Thesis, role and moves only feed the generic fallback layout, which this
+      case doesn't use (it has its own Detail), so they are kept short.
+    */
+    tags: ["Side project", "iOS app", "0 → 1"],
+    thesis:
+      "An iOS app for cyclists that tracks wear on every bike part from your Strava rides, and nudges you before it's worn.",
+    role: "Designer and developer",
+    org: "", // none: the header drops the Org row
+    year: "2026",
+    artifactLabel: "Steeds: parts, reminders, chain checks and sealant",
+    moves: [
+      "Part wear tracked from Strava rides",
+      "Reminders when a part needs checking or replacing",
+      "Guided chain checks and sealant top-ups",
+    ],
+    Detail: SteedsCase,
     wide: true,
   },
   {
