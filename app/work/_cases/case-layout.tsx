@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { Fragment, type ReactNode } from "react";
 import type { Case } from "../../../lib/work";
 import LoopVideo from "../../components/LoopVideo";
@@ -74,23 +75,48 @@ export function CaseArticle({ children }: { children: ReactNode }) {
 export function CaseHeader({
   c,
   tools,
+  context,
+  aside,
+  icon,
   children,
 }: {
   c: Case;
-  tools: string;
+  tools?: string;
+  /* What kind of work this was when there's no org to say it, such as "Side
+     project". Sits just above Year, where Org would otherwise have set the
+     scene. */
+  context?: string;
+  /* Anything that belongs with the facts but isn't a label and a value, such
+     as a way to get the app. Sits under the list, in the same column, so it
+     reads as part of the case's details rather than as content. */
+  aside?: ReactNode;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
-  const rows: [string, string][] = [
-    ["Org", c.org],
-    ["Tools", tools],
-    ["Year", c.year],
-  ];
+  /*
+    A row with no value is dropped rather than shown with a blank beside it. A
+    side project has no Org, and an empty label reads as something missing,
+    where a missing row reads as nothing to say. The label column is fixed, so
+    the rows that remain don't move.
+  */
+  const rows = (
+    [
+      ["Org", c.org],
+      ["Tools", tools],
+      ["Context", context],
+      ["Year", c.year],
+    ] as [string, string | undefined][]
+  ).filter((row): row is [string, string] => !!row[1]);
 
   return (
     <header className={GRID}>
-      <h2 className="kat-body-xl col-span-12 font-medium text-balance text-ink @4xl:col-span-4">
-        {c.title}
-      </h2>
+      <div className="col-span-12 @4xl:col-span-4">
+        {/* An app's icon sits above its name, as it does on the App Store
+            and the home screen, so the case reads as a shipped app at a
+            glance. Optional: cases that aren't an app have nothing here. */}
+        {icon && <div className="mb-4">{icon}</div>}
+        <h2 className="kat-body-xl font-medium text-balance text-ink">{c.title}</h2>
+      </div>
 
       <div className="col-span-12 mt-6 @4xl:col-span-5 @4xl:col-start-6 @4xl:mt-0">
         <p className="kat-body-md text-ink-dark">{children}</p>
@@ -118,6 +144,8 @@ export function CaseHeader({
             </Fragment>
           ))}
         </dl>
+
+        {aside && <div className="mt-10">{aside}</div>}
       </div>
     </header>
   );
@@ -175,12 +203,105 @@ export function CaseHero({
   the one useful job the heading did, which is separating the hero above from
   the close-ups below.
 */
-export function CaseDetails({ children }: { children: ReactNode }) {
+export function CaseDetails({
+  label,
+  masonry = false,
+  children,
+}: {
+  label?: string;
+  /* Two columns that each stack their cards tightly, for cards of very
+     different heights. On the 12 column grid a row is as tall as its tallest
+     card, so a short card beside a tall one leaves a hole under it. CSS
+     columns let each card sit straight under the one above instead. Reading
+     order runs down the first column, then the second. */
+  masonry?: boolean;
+  children: ReactNode;
+}) {
+  const top = label ? "mt-8" : "mt-12";
   return (
     <section className="mt-16">
       <hr className="border-0 border-t border-border" />
-      <div className={`mt-12 items-start gap-y-14 ${GRID}`}>{children}</div>
+      {/*
+        Optional, for a second run of cards that is a different KIND of thing
+        from the first. Close-ups of the product announce themselves; a set of
+        design decisions after them doesn't, and without a name it reads as
+        more of the same. Set like the card titles so it adds no new style.
+      */}
+      {label && (
+        <h3 className="kat-mono-sm mt-12 uppercase tracking-wider text-ink-light">{label}</h3>
+      )}
+      {masonry ? (
+        /* The same 24px gutter as GRID, and each card keeps its own space
+           below and refuses to split across the two columns. */
+        <div className={`${top} gap-x-6 @lg:columns-2 [&>*]:mb-14 [&>*]:break-inside-avoid`}>
+          {children}
+        </div>
+      ) : (
+        <div className={`items-start gap-y-14 ${top} ${GRID}`}>{children}</div>
+      )}
     </section>
+  );
+}
+
+/*
+  A still image sized for one card: half the drawer's content width once the
+  cards pair up (the drawer widths from design-system.tsx, less the 24px
+  gutter, halved), and the full sheet on a phone where they stack. The src is
+  a master in assets/, served through the image pipeline.
+*/
+export function CardImage({
+  src,
+  alt,
+  width,
+  height,
+}: {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      sizes={[
+        "(min-width: 1280px) 448px",
+        "(min-width: 1024px) 308px",
+        "(min-width: 768px) 268px",
+        "calc(100vw - 48px)",
+      ].join(", ")}
+      className="block h-auto w-full"
+    />
+  );
+}
+
+/*
+  A design decision: a visual, then the reasoning.
+
+  Same frame, column span and caption style as Interaction, so a set of
+  decisions sits on the same grid as the clips above it. The difference is
+  that the visual can be anything (a board exported from Figma, swatches drawn
+  in code) and the words are the point, so the caption is always there.
+*/
+export function Decision({
+  title,
+  visual,
+  children,
+}: {
+  title: string;
+  visual: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <figure className="col-span-12 flex flex-col @lg:col-span-6">
+      <div className="overflow-hidden rounded-card border border-border">{visual}</div>
+      <figcaption className="mt-4">
+        <h4 className="kat-mono-sm uppercase tracking-wider text-ink">{title}</h4>
+        <p className="kat-body-md mt-2 text-ink-mid">{children}</p>
+      </figcaption>
+    </figure>
   );
 }
 
@@ -201,33 +322,48 @@ export function CaseDetails({ children }: { children: ReactNode }) {
 */
 export function Interaction({
   src,
+  still = false,
   width,
   height,
   title,
   note,
 }: {
   src?: string; // see CaseHero: a case can be published ahead of its footage
+  /* The card is a still image rather than a clip, for a screen with nothing
+     to animate. It takes the same frame, width and caption as a clip, so a
+     set can mix the two and still read as one row of cards. The src is a
+     master in assets/, served through the image pipeline. */
+  still?: boolean;
   width: number;
   height: number;
   title: string;
   /* ReactNode, not string, so a note can set a term in <code>. A plain string
      would force the markup up into the caller as a second prop, or back down
-     into a parser here, both to say one word is code. */
-  note: ReactNode;
+     into a parser here, both to say one word is code.
+
+     Optional: leave it off and the card has no caption at all, for clips that
+     carry their own headline (Steeds), where a caption would only repeat it.
+     The title is still the clip's accessible name, so a screen reader hears
+     what the card is about either way. */
+  note?: ReactNode;
 }) {
   return (
     <figure className="col-span-12 flex flex-col @lg:col-span-6">
       <div className="overflow-hidden rounded-card border border-border">
-        {src ? (
+        {src && still ? (
+          <CardImage src={src} alt={title} width={width} height={height} />
+        ) : src ? (
           <LoopVideo src={src} width={width} height={height} label={title} />
         ) : (
           <PendingClip width={width} height={height} label={title} />
         )}
       </div>
-      <figcaption className="mt-4">
-        <h4 className="kat-mono-sm uppercase tracking-wider text-ink">{title}</h4>
-        <p className="kat-body-md mt-2 text-ink-mid">{note}</p>
-      </figcaption>
+      {note && (
+        <figcaption className="mt-4">
+          <h4 className="kat-mono-sm uppercase tracking-wider text-ink">{title}</h4>
+          <p className="kat-body-md mt-2 text-ink-mid">{note}</p>
+        </figcaption>
+      )}
     </figure>
   );
 }
