@@ -130,6 +130,37 @@ export type ArchiveBlock = {
 };
 
 /*
+  A DECK is a presentation shown the way it was made to be read: one slide
+  after another, scrolled down the panel, with a contents rail beside it that
+  names each slide and marks the one you're on.
+
+  It exists because a deck already carries its own words. Wrapping each slide
+  in a card of writing (a block) says everything twice. The deck lets the
+  slides speak, and the rail does the job a heading would.
+
+  Grouped, so the rail can read like a contents page (Context, Research,
+  Design) rather than one long list. A slide's `label` is the name it gets in
+  the rail.
+*/
+export type ArchiveDeckSlide = {
+  label: string;
+  image: string;
+};
+
+export type ArchiveDeckGroup = {
+  label: string;
+  slides: ArchiveDeckSlide[];
+};
+
+/*
+  How a deck's slides come into focus as you scroll. See
+  app/components/deck.module.css for what each one does. "none" is plain
+  stacked slides, no motion.
+*/
+export const DECK_MOTIONS = ["focus", "stack", "rise", "none"] as const;
+export type DeckMotion = (typeof DECK_MOTIONS)[number];
+
+/*
   A MOSAIC is a run of finished artwork laid out to tessellate, shown at full
   size on the page.
 
@@ -189,6 +220,8 @@ export type ArchiveProject = {
   illustrations: string[]; // optional artwork row, shown as the hover accordion
   blocks: ArchiveBlock[]; // optional cards, one per strand of the work (see ArchiveBlock)
   mosaic: string[]; // optional tessellating run of artwork (see the MOSAIC note above)
+  deck: ArchiveDeckGroup[]; // optional slides, scrolled with a contents rail (see ArchiveDeckSlide)
+  deckMotion: DeckMotion; // how the slides come into focus; "focus" unless the markdown says otherwise
   banner: string | null; // optional wide image that closes the panel, edge to edge
   link?: string;
   order: number;
