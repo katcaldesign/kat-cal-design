@@ -40,8 +40,16 @@ export default function SidePanel({
     else — WORK, and archive projects without a poster — keeps the default,
     because widening a single column just stretches the text past a readable
     line length.
+
+    "extra" is wider again, from lg up, for the design system case: a long
+    scroll story whose source of truth map is the centrepiece and wants the
+    room. It runs all the way to the site's sidebar: the window less the
+    sidebar's 240px (15rem, the md:pl-60 in app/layout.tsx). The nav stays in
+    view, dimmed, so it still reads as a drawer you can close rather than a new
+    page. The case caps its own text width, so a huge monitor gives it air,
+    not 200 character lines.
   */
-  wide?: boolean;
+  wide?: boolean | "extra";
   children: React.ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -128,7 +136,11 @@ export default function SidePanel({
            drawer. Against a washed-out backdrop that's all the separation the
            panel needs; a heavier shadow would look like it's floating. */
         className={`absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col bg-bg shadow-[0_-1px_6px_rgb(0_0_0/0.1)] outline-none transition-transform duration-300 ease-out md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[640px] md:max-w-[92vw] md:shadow-[-1px_0_6px_rgb(0_0_0/0.1)] lg:w-[720px] ${
-          wide ? "xl:w-[1000px]" : ""
+          wide === "extra"
+            ? "lg:w-[calc(100vw-15rem)]"
+            : wide
+              ? "xl:w-[1000px]"
+              : ""
         } ${
           open ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-y-0 md:translate-x-full"
         }`}

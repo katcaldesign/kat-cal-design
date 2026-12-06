@@ -1,0 +1,152 @@
+/*
+  Motion for the source of truth map.
+
+  Two kinds, kept in one file because they touch the same elements and their
+  order matters (see FOCUS, last):
+
+    BUILD   the scroll story only: as the map arrives, each row fades in and
+            its lines draw, rules first, output last. Driven by scroll.
+    FOCUS   the walkthrough: a step lights some pieces and fades the rest, and
+            newly lit lines draw themselves. Driven by time, half a second or
+            so, because it's a response to a step changing, not to a scroll
+            position.
+
+  Only `.map` is a local class. `ds-story` is a plain global class the story
+  layout puts on its wrapper, so the build only runs in the story and the tabs
+  layout gets a still map.
+*/
+
+/* ── FADE (always on) ─────────────────────────────────────────────────────────
+   When a step is focusing, anything not named by it steps back. A transition
+   rather than an animation, so it eases both ways: fading back and returning.
+   It lives on the INNER element of each piece (data-piece), never the outer,
+   which belongs to the build. */
+.map [data-piece] {
+  transition: opacity 350ms ease;
+}
+.map[data-focusing] [data-piece]:not([data-on]) {
+  opacity: 0.15;
+}
+/* Lit lines darken a step, from mid grey to ink, so they read as the
+   foreground rather than just "the ones that didn't fade". */
+.map[data-focusing] g[data-on] {
+  color: var(--color-ink);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* ── BUILD ───────────────────────────────────────────────────────────────
+       The timeline (--source-map) is declared on the walkthrough wrapper as
+       an inline style; the pieces here read it by name. `entry` is the
+       wrapper's arrival: 0% as its top edge appears at the bottom of the
+       drawer, 100% as that edge reaches the top. Each stage takes its own
+       slice, overlapping a little so the build flows instead of stepping. */
+    :global(.ds-story) .map [data-stage] {
+      animation: build linear both;
+      animation-timeline: --source-map;
+    }
+    :global(.ds-story) .map [data-stage="0"] {
+      animation-range: entry 10% entry 30%;
+    }
+    :global(.ds-story) .map [data-stage="1"] {
+      animation-range: entry 25% entry 45%;
+    }
+    :global(.ds-story) .map [data-stage="2"] {
+      animation-range: entry 40% entry 60%;
+    }
+    :global(.ds-story) .map [data-stage="3"] {
+      animation-range: entry 55% entry 75%;
+    }
+
+    /* Lines draw across their stage's slice, and their heads arrive at the
+       very end of it.
+
+       The per-stage rules repeat `:not([data-dashed])` on purpose. The
+       `animation` shorthand resets animation-range to "the whole journey",
+       so the stage rules have to weigh at least as much as the shorthand
+       rule (and come after it) to win. Without it every line drew across
+       the entire scroll and sat half finished. */
+    :global(.ds-story) .map [data-stage] line:not([data-dashed]) {
+      animation: draw linear both;
+      animation-timeline: --source-map;
+    }
+    :global(.ds-story) .map [data-stage] [data-head] {
+      animation: head linear both;
+      animation-timeline: --source-map;
+    }
+    :global(.ds-story) .map [data-stage="0"] line:not([data-dashed]),
+    :global(.ds-story) .map [data-stage="0"] [data-head] {
+      animation-range: entry 12% entry 30%;
+    }
+    :global(.ds-story) .map [data-stage="1"] line:not([data-dashed]),
+    :global(.ds-story) .map [data-stage="1"] [data-head] {
+      animation-range: entry 27% entry 45%;
+    }
+    :global(.ds-story) .map [data-stage="2"] line:not([data-dashed]),
+    :global(.ds-story) .map [data-stage="2"] [data-head] {
+      animation-range: entry 42% entry 60%;
+    }
+    :global(.ds-story) .map [data-stage="3"] line:not([data-dashed]),
+    :global(.ds-story) .map [data-stage="3"] [data-head] {
+      animation-range: entry 57% entry 75%;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ── FOCUS ─────────────────────────────────────────────────────────────────
+     A line gains data-on when a step names it, and that's the moment the
+     animation starts, so it plays once per arrival. A line that stays lit
+     from one step to the next keeps its attribute and doesn't replay.
+
+     Last in the file on purpose. These selectors weigh exactly the same as
+     the BUILD ones above, and when two rules tie the later one wins, so a
+     lit line redraws even in the story, where it already has a build
+     animation. When it's unlit again it falls back to the build, which by
+     then is finished, so the line stays drawn. */
+  .map[data-focusing] [data-on] line:not([data-dashed]) {
+    animation: draw 700ms cubic-bezier(0.3, 0, 0.2, 1) both;
+  }
+  .map[data-focusing] [data-on] [data-head] {
+    animation: head 200ms ease-out both;
+    animation-delay: var(--head-delay, 550ms);
+  }
+}
+
+/* transform, not translate, in build. The map's labels are centred with
+   Tailwind's translate utilities, which use the separate `translate`
+   property; animating `transform` stacks on top of that instead of wiping it
+   out and knocking every label off its line. */
+@keyframes build {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The dash is exactly one line long (pathLength="1"), so an offset of 1
+   pushes it entirely off the end, an empty line, and 0 slides it fully on. */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Holds hidden for most of the range, then appears: the head should only
+   arrive once the line has reached it. */
+@keyframes head {
+  from,
+  80% {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

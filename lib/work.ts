@@ -56,9 +56,11 @@ export type Case = {
 
     `wide` opens that case in the roomier drawer: a built-out case carries a
     grid and a row of clips, which the default 720px cannot lay out.
+    "extra" goes further, for a case told as one long scroll with a full width
+    diagram in it; see SidePanel for the widths.
   */
   Detail?: (props: { c: Case }) => ReactNode;
-  wide?: boolean;
+  wide?: boolean | "extra";
   /*
     Kept out of the index while the case is still being written.
 
