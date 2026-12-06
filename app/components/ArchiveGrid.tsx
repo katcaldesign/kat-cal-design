@@ -10,7 +10,8 @@
 */
 
 import Image from "next/image";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import deckStyles from "./deck.module.css";
 import imageUrl from "../../image-loader";
 import SidePanel from "./SidePanel";
 import { imageSize } from "../../lib/image-size";
@@ -19,6 +20,8 @@ import {
   areaColorForSkill,
   type ArchiveBlock,
   type ArchiveCategory,
+  type ArchiveDeckGroup,
+  type DeckMotion,
   type ArchiveNoteList,
   type ArchiveProject,
   type ArchiveSection,
@@ -549,6 +552,243 @@ function Mosaic({ images, title, col }: { images: string[]; title: string; col: 
   steps are the content, not a preview of it. Two across on a phone, four across
   once the drawer is wide enough to give each one a readable column.
 */
+/*
+  ── Deck — slides scrolled one after another, with a contents rail. ─────────
+
+  The slides stack down the panel at full column width, in order, the way you'd
+  read the deck itself. No card or caption wraps them: a slide already has its
+  own title and words, so adding more beside it only says it twice.
+
+  The rail is the same idea as the design system case's contents list: every
+  slide named down the left, grouped (Context, Research, Design), with a
+  hairline beside them and the current slide's segment drawn darker. Click a
+  name and the panel scrolls to that slide.
+
+  It only appears when there's room. The deck is its own @container/deck, and
+  the rail turns on at 880px of deck width, which in practice means the wide
+  1000px drawer on a big screen. Narrower than that (a laptop drawer, a phone)
+  the rail would squeeze the slides too small to read, so it goes, and each
+  slide gets a small numbered label above it instead so you still know where
+  you are.
+
+  Which slide is current comes from an IntersectionObserver watching every
+  slide against a thin line 35% of the way down the screen: whichever slide
+  is crossing that line is the one you're reading. Nothing runs on scroll
+  itself, so it can't slow the scrolling down.
+*/
+// How far below the drawer's top padding the rail and pinned slides stick.
+// Matches top-8 on the rail and `top: 2rem` on .pin in deck.module.css.
+const PIN_GAP = 32;
+
+function Deck({
+  groups,
+  slug,
+  title,
+  col,
+  motion,
+}: {
+  groups: ArchiveDeckGroup[];
+  slug: string;
+  title: string;
+  col: Column;
+  motion: DeckMotion;
+}) {
+  // One flat, numbered list, so ids and "03 / 11" labels run straight through
+  // the groups rather than restarting in each one.
+  const slides = groups.flatMap((g) => g.slides);
+  const total = slides.length;
+  const idFor = (i: number) => `deck-${slug}-${i}`;
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLOListElement>(null);
+
+  const stack = motion === "stack";
+
+  /*
+    Which slide is current. Every slide crossing the thin line 35% of the way
+    down is kept in a set, and the LAST one wins. In the stack, pinned slides
+    sit on top of each other and several cross the line at once; the last is
+    the one on top, the one you can see.
+  */
+  useEffect(() => {
+    const on = new Set<number>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const i = Number((e.target as HTMLElement).dataset.index);
+          if (e.isIntersecting) on.add(i);
+          else on.delete(i);
+        }
+        if (on.size) setActive(Math.max(...on));
+      },
+      { rootMargin: "-35% 0px -64% 0px" },
+    );
+    for (let i = 0; i < total; i++) {
+      const el = document.getElementById(idFor(i));
+      if (el) io.observe(el);
+    }
+    return () => io.disconnect();
+    // idFor only depends on slug, so slug and total cover it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slug, total, motion]);
+
+  /*
+    Scroll a slide to the top. scrollIntoView can't be trusted here: a pinned
+    slide in the stack reports where it's STUCK, not where it sits in the
+    list, so the browser scrolls to the wrong place or nowhere. Instead this
+    works out the slide's natural position (the list's top, plus the height
+    of every slide before it and the gaps between) and scrolls the drawer
+    there. In the other motions that's the same answer scrollIntoView gives.
+  */
+  function go(e: MouseEvent, i: number) {
+    e.preventDefault();
+    const list = listRef.current;
+    const scroller = list?.closest<HTMLElement>(".overflow-y-auto");
+    if (!list || !scroller) return;
+    const items = Array.from(list.children) as HTMLElement[];
+    const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+    const before = items.slice(0, i).reduce((sum, el) => sum + el.offsetHeight + gap, 0);
+    const listTop =
+      list.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    // Land it ON the pin line, not past it: the drawer's top padding plus
+    // the 2rem the slides and rail stick below it (PIN_GAP).
+    const pinLine = (parseFloat(getComputedStyle(scroller).paddingTop) || 0) + PIN_GAP;
+    scroller.scrollTo({ top: listTop + before - pinLine, behavior: "smooth" });
+    setActive(i);
+  }
+
+  /*
+    The slide's display width. With the rail: the wide column (920px) less the
+    11rem rail and the 3rem gap, about 696px. Without it the slide takes the
+    whole column. Promising the larger figure at xl would fetch a bigger file
+    than is ever shown, so it's worked out here rather than reusing sizes().
+  */
+  const slideSizes = [
+    `(min-width: 1280px) ${col.xl - 176 - 48}px`,
+    `(min-width: 1024px) ${col.lg}px`,
+    `(min-width: 768px) ${col.md}px`,
+    "100vw",
+  ].join(", ");
+
+  // Where each group's slides start in the flat list: [0, 3, 5] for 3, 2, 6.
+  const starts = groups.map((_, gi) =>
+    groups.slice(0, gi).reduce((sum, g) => sum + g.slides.length, 0),
+  );
+  const two = (i: number) => String(i + 1).padStart(2, "0");
+
+  return (
+    <div className="@container/deck">
+      <div className="@min-[880px]/deck:grid @min-[880px]/deck:grid-cols-[11rem_minmax(0,1fr)] @min-[880px]/deck:gap-x-12">
+        {/* top-8 pins it 2rem below the drawer's top padding, leaving air
+            under "Close". A pinned slide in the stack sticks on the same line
+            (.pin in deck.module.css), so the first group label and the
+            slide's top edge line up. */}
+        <nav
+          aria-label={`${title} slides`}
+          className="sticky top-8 hidden self-start @min-[880px]/deck:block"
+        >
+          {groups.map((g, gi) => {
+            const first = starts[gi];
+            const inGroup = active >= first && active < first + g.slides.length;
+            return (
+              <div key={g.label} className="mb-8">
+                {g.label && (
+                  <p
+                    className={`kat-mono-xs uppercase tracking-wider transition-colors ${
+                      inGroup ? "text-ink" : "text-ink-light"
+                    }`}
+                  >
+                    {g.label}
+                  </p>
+                )}
+                {/* The hairline, with the current slide's own segment darkened
+                    over it (-ml-px lays each link's border on top of it). */}
+                <ul className="mt-3 border-l border-border">
+                  {g.slides.map((s, j) => {
+                    const i = first + j;
+                    const on = i === active;
+                    return (
+                      <li key={s.image}>
+                        <a
+                          href={`#${idFor(i)}`}
+                          onClick={(e) => go(e, i)}
+                          aria-current={on ? "location" : undefined}
+                          className={`kat-body-sm -ml-px block border-l py-1.5 pl-3 transition-colors ${
+                            on ? "border-ink text-ink" : "border-transparent text-ink-mid hover:text-ink"
+                          }`}
+                        >
+                          {s.label}
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* A container, so the run-out below can size itself from the
+            slides' width (cqw). */}
+        <div className="@container min-w-0">
+          <ol
+            ref={listRef}
+            className={`flex flex-col ${stack ? "gap-24" : "gap-8"}`}
+            /* Lets each slide in the stack see its neighbour's timeline. */
+            style={
+              stack
+                ? ({
+                    timelineScope: slides.map((_, i) => `--deck-${i}`).join(", "),
+                  } as CSSProperties)
+                : undefined
+            }
+          >
+            {slides.map((s, i) => (
+              <li
+                key={s.image}
+                id={idFor(i)}
+                data-index={i}
+                className={stack ? deckStyles.pin : ""}
+                style={stack ? ({ viewTimelineName: `--deck-${i}` } as CSSProperties) : undefined}
+              >
+                <div
+                  className={
+                    motion === "focus"
+                      ? deckStyles.focus
+                      : motion === "rise"
+                        ? deckStyles.rise
+                        : stack && i < total - 1
+                          ? deckStyles.sink
+                          : ""
+                  }
+                  /* In the stack, sink as the NEXT slide slides over. */
+                  style={
+                    stack && i < total - 1
+                      ? ({ animationTimeline: `--deck-${i + 1}` } as CSSProperties)
+                      : undefined
+                  }
+                >
+                  {/* Only when the rail is hidden: a quiet "03 / 11  The problem",
+                      so a phone reader still knows where they are. */}
+                  <p className="kat-mono-xs mb-2 uppercase tracking-wider text-ink-light @min-[880px]/deck:hidden">
+                    {two(i)} / {two(total - 1)}
+                    <span className="ml-3">{s.label}</span>
+                  </p>
+                  <Frame src={s.image} alt={`${title}: ${s.label}`} sizes={slideSizes} />
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          {/* Run-out. The last slide needs room below it to scroll all the way
+              up to the pin line, or the scroll runs out with it half way and
+              the one under it never finishes sinking. */}
+          {stack && <div aria-hidden className={deckStyles.runout} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ProcessSteps({ list }: { list: ArchiveNoteList }) {
   return (
     <section>
@@ -741,6 +981,13 @@ function ArchiveDetail({ p, wide }: { p: ArchiveProject; wide: boolean }) {
         </div>
       )}
 
+      {/* A deck reads straight on from the header: the slides are the story. */}
+      {p.deck.length > 0 && (
+        <div className="mt-14">
+          <Deck groups={p.deck} slug={p.slug} title={p.title} col={col} motion={p.deckMotion} />
+        </div>
+      )}
+
       {/* Process and methods break down how the work was done. Either can be
           absent, and no project uses them alongside blocks today. */}
       {p.process && (
@@ -819,7 +1066,11 @@ export default function ArchiveGrid({ projects }: { projects: ArchiveProject[] }
     `column` above). Deriving it twice would let the two drift apart, and the
     images would quietly start fetching the wrong sizes.
   */
-  const wide = !!active?.poster || !!active?.process || (active?.blocks.length ?? 0) > 0;
+  const wide =
+    !!active?.poster ||
+    !!active?.process ||
+    (active?.blocks.length ?? 0) > 0 ||
+    (active?.deck.length ?? 0) > 0;
 
   return (
     <>

@@ -1,0 +1,139 @@
+/*
+  Scroll-driven motion for the archive deck (the Deck component in
+  ArchiveGrid.tsx). Three ways for a slide to come into focus, picked by
+  `deckMotion` in a project's markdown, so they can be compared side by side:
+
+    focus   The slide in the middle of the drawer sits full size; the ones
+            above and below shrink back and fade, like a lens. You always
+            know which slide you're reading.
+    stack   Each slide pins near the top and the next one slides up over it,
+            like dealing cards onto a pile. The one being covered sinks back
+            and dims as it goes under.
+    rise    Each slide drifts up and sharpens out of a blur as it arrives,
+            then holds still to be read.
+
+  Same technique as the design system story (design-system-story.module.css):
+  `animation-timeline: view()` runs each animation against the slide's
+  journey through the drawer's scroll area instead of against the clock, so
+  scrolling back plays it backwards and nothing runs in JavaScript.
+
+  Everything is inside the same two guards. Browsers without scroll timelines,
+  and anyone who has asked their device for less motion, get the slides
+  standing still. Nothing starts hidden outside these blocks, so they never
+  see a blank space where a slide should be.
+*/
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* ── focus ─────────────────────────────────────────────────────────────
+       `cover` is the whole trip, from peeking in at the bottom to leaving at
+       the top. The slide only reaches full size and full strength through
+       the middle stretch (35% to 65%), which is where the reading happens. */
+    .focus {
+      animation: focus linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+      transform-origin: center;
+    }
+
+    /* ── rise ──────────────────────────────────────────────────────────────
+       Plays once on the way in and is finished by the time the slide is a
+       third of the way up the screen, so it's still by the time you read. */
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+
+    /* ── stack ─────────────────────────────────────────────────────────────
+       The covered slide's motion is driven by the NEXT slide's journey, not
+       its own: once a slide is pinned it stops moving, so its own timeline
+       freezes. Each slide names its timeline (--deck-0, --deck-1 ...) and
+       watches the one after it, inline in ArchiveGrid, because the names
+       depend on how many slides there are. `timeline-scope` on the list
+       lets a slide see a sibling's timeline at all. */
+    /* `contain` is the stretch where the next slide is fully on screen and
+       travelling up to the top, which is exactly when it covers this one.
+       It pins 2rem short of the top, so its timeline stops just past 90%;
+       ending the range there means the sink always finishes. */
+    .sink {
+      animation: sink linear both;
+      animation-range: contain 0% contain 90%;
+      transform-origin: top center;
+    }
+  }
+}
+
+/* The pinning itself is layout, not motion, so it isn't behind the motion
+   guard: a stack still stacks with reduced motion on, it just doesn't sink.
+   top: 2rem is the same line the contents rail pins to (top-8), so the
+   pinned slide's top edge sits level with the rail's first group label, with
+   air between them and "Close". The background covers whatever the slide is
+   sliding over, including its number label. */
+.pin {
+  position: sticky;
+  top: 2rem;
+  background: var(--color-bg);
+}
+
+/* Room after the last slide, so it can scroll all the way up to the pin line.
+   Without it the drawer runs out of scroll first: the last slide stops short
+   and the one under it never finishes sinking.
+
+   The space needed is the drawer's height, less everything between the pin
+   line and the drawer's bottom edge that is already there: the top padding
+   and the 2rem gap above the line, the bottom padding below, and the last
+   slide itself (16:9 of the column, so 56.25cqw).
+
+   Desktop: a full-height drawer, 4rem top padding + 2rem + 3.5rem bottom.
+   Phone: an 85vh sheet, 3.5rem + 2rem + 3.5rem, plus about 0.95rem for the
+   "11 / 11" label above the slide. max() keeps it from going negative on a
+   short, wide window. */
+.runout {
+  height: max(0px, calc(85vh - 9.95rem - 56.25cqw));
+}
+@media (min-width: 768px) {
+  .runout {
+    height: max(0px, calc(100dvh - 9.5rem - 56.25cqw));
+  }
+}
+
+@keyframes focus {
+  from {
+    opacity: 0.25;
+    transform: scale(0.86);
+  }
+  35%,
+  65% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0.25;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(5rem) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+}
+
+@keyframes sink {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0.35;
+    transform: scale(0.92);
+  }
+}

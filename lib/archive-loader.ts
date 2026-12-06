@@ -14,8 +14,11 @@ import path from "node:path";
 import matter from "gray-matter";
 import {
   ARCHIVE_CATEGORIES,
+  DECK_MOTIONS,
+  type DeckMotion,
   type ArchiveBlock,
   type ArchiveCategory,
+  type ArchiveDeckGroup,
   type ArchiveNote,
   type ArchiveNoteList,
   type ArchiveProject,
@@ -156,6 +159,36 @@ function toBlocks(v: unknown): ArchiveBlock[] {
 }
 
 /*
+  Read the `deck:` list: groups of slides, each slide a label and an image.
+
+    deck:
+      - group: Research
+        slides:
+          - label: User research
+            image: /archive/assembly/assembly-research.png
+
+  A slide whose file isn't there yet is skipped (assetExists, as everywhere
+  else), and a group left with no slides is dropped, so the rail never lists a
+  heading with nothing under it.
+*/
+function toDeck(v: unknown): ArchiveDeckGroup[] {
+  if (!Array.isArray(v)) return [];
+
+  return v.flatMap((entry): ArchiveDeckGroup[] => {
+    if (typeof entry !== "object" || entry === null) return [];
+    const raw = entry as Record<string, unknown>;
+    const slides = (Array.isArray(raw.slides) ? raw.slides : []).flatMap((s) => {
+      if (typeof s !== "object" || s === null) return [];
+      const { label, image } = s as Record<string, unknown>;
+      return assetExists(image)
+        ? [{ label: String(label ?? "").trim(), image: String(image).trim() }]
+        : [];
+    });
+    return slides.length ? [{ label: String(raw.group ?? "").trim(), slides }] : [];
+  });
+}
+
+/*
   The two optional note lists (`process`, `methods`).
 
   Each is a heading plus a list of `title: / text:` entries in the front matter:
@@ -218,6 +251,11 @@ export function getArchiveProjects(): ArchiveProject[] {
       illustrations: toList(data.illustrations).filter(assetExists),
       blocks: toBlocks(data.blocks),
       mosaic: toList(data.mosaic).filter(assetExists),
+      deck: toDeck(data.deck),
+      // Anything unrecognised (or left out) falls back to "focus".
+      deckMotion: (DECK_MOTIONS as readonly string[]).includes(data.deckMotion)
+        ? (data.deckMotion as DeckMotion)
+        : "focus",
       banner: assetExists(data.banner) ? String(data.banner).trim() : null,
       link: data.link ? String(data.link) : undefined,
       order: typeof data.order === "number" ? data.order : 999,
