@@ -93,12 +93,21 @@ export default function SidePanel({
       className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`}
       aria-hidden={!open}
     >
-      {/* Backdrop — dims + blurs the page. Click anywhere on it to close. */}
+      {/*
+        Backdrop. Click anywhere on it to close.
+
+        Modelled on JW Anderson's product drawer: instead of darkening the page
+        it WASHES it out, with the page's own background colour at 80% and no
+        blur. The page behind stays recognisable (you can still see where you
+        came from) but drops right back, so the drawer reads as the thing in
+        front without the heaviness of a grey dim. bg-bg rather than plain
+        white, so the wash is the same warm off-white as the page itself.
+      */}
       <button
         type="button"
         aria-label="Close panel"
         onClick={onClose}
-        className={`absolute inset-0 bg-ink/20 backdrop-blur-sm transition-opacity duration-300 ${
+        className={`absolute inset-0 bg-bg/80 transition-opacity duration-300 ${
           open ? "opacity-100" : "opacity-0"
         }`}
       />
@@ -110,11 +119,15 @@ export default function SidePanel({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        /* rounded-t-card, not a raw Tailwind step: the sheet's top edge is the
-           same corner as the cards it opens from, so it follows the same token
-           and can't drift away from them. Desktop stays square, since that edge
-           is flush against the side of the screen. */
-        className={`absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-card border-t border-border bg-bg shadow-2xl outline-none transition-transform duration-300 ease-out md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[640px] md:max-w-[92vw] md:rounded-none md:border-l md:border-t-0 lg:w-[720px] ${
+        /* Square corners at every size, like JW Anderson's sheet: a hard edge
+           reads as a sheet of paper laid over the page rather than an app card.
+
+           The edge is a single soft shadow, no border line. Same recipe as JW
+           Anderson (1px offset, 6px blur, 10% black), just pointed at the edge
+           that faces the page: UP on the mobile sheet, LEFT on the desktop
+           drawer. Against a washed-out backdrop that's all the separation the
+           panel needs; a heavier shadow would look like it's floating. */
+        className={`absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col bg-bg shadow-[0_-1px_6px_rgb(0_0_0/0.1)] outline-none transition-transform duration-300 ease-out md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[640px] md:max-w-[92vw] md:shadow-[-1px_0_6px_rgb(0_0_0/0.1)] lg:w-[720px] ${
           wide ? "xl:w-[1000px]" : ""
         } ${
           open ? "translate-y-0 md:translate-x-0" : "translate-y-full md:translate-y-0 md:translate-x-full"
@@ -126,20 +139,29 @@ export default function SidePanel({
           opaque background, and that reads as a bar cutting across the top of
           the panel while you scroll. Floating it means the content runs
           uninterrupted to the panel's top edge, and the button carries its own
-          backdrop only when it needs one. Right-aligned at every size: on the
-          mobile sheet that's the top-right corner, on the desktop drawer it's
-          the panel's outer edge, away from the left-aligned content.
+          backdrop only when it needs one.
+
+          Left-aligned, like JW Anderson: it's the first thing you read, at the
+          top of the same column as the content, rather than off on its own in
+          the far corner. left-4 / md:left-8 plus the p-2 padding and 1px border
+          lands the word on the content's own left edge (px-6 / md:px-10), so
+          it lines up with the heading beneath it.
+
+          Just the word, in full ink, no "✕": the word is the affordance. And
+          kat-mono-sm (12px), up a step from xs (10px). JW Anderson sets theirs
+          at 12px, and once it's the only control on the panel and has lost its
+          icon, 10px reads like fine print rather than a button.
         */}
         <button
           type="button"
           onClick={onClose}
-          className={`kat-mono-xs absolute right-4 top-4 z-10 rounded-[6px] p-2 uppercase tracking-wider text-ink-mid transition-[background-color,border-color,color,backdrop-filter] duration-200 hover:text-ink md:right-8 md:top-5 ${
+          className={`kat-mono-sm absolute left-4 top-4 z-10 rounded-[6px] p-2 uppercase tracking-wider text-ink transition-[background-color,border-color,backdrop-filter] duration-200 md:left-8 md:top-5 ${
             scrolled
               ? "border border-border/40 bg-bg/60 backdrop-blur-md hover:bg-bg/80"
               : "border border-transparent hover:bg-surface"
           }`}
         >
-          ✕ Close
+          Close
         </button>
 
         {/* Scrollable content area. Generous padding for the archival feel. The
