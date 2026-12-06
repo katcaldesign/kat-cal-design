@@ -1,0 +1,102 @@
+/*
+  Scroll-driven motion for the design system story.
+
+  A CSS Module rather than Tailwind classes because this needs @keyframes and
+  animation-timeline, which have no utilities. The class names here are
+  scoped to this file, so .stat can't collide with a .stat anywhere else.
+
+  ── How a scroll-driven animation works ───────────────────────────────────────
+  A normal animation runs against the clock: 0% at the start, 100% a second
+  later. Give it `animation-timeline: view()` and it runs against the element's
+  journey through the scroll area instead: 0% as it peeks in at the bottom,
+  100% as it leaves at the top. Scroll back and it plays backwards.
+
+  view() finds the nearest scrolling ancestor, which here is the drawer, not
+  the window. That matters, and is why it works inside the panel at all.
+
+  Everything sits inside two guards:
+    @supports       browsers without scroll timelines skip the lot, and since
+                    nothing starts hidden outside this block, they simply see
+                    the finished page.
+    reduced motion  same result for anyone who has asked for less movement.
+*/
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The big numbers. `cover` is the whole journey, bottom edge to top edge,
+       so the number drifts the entire time it's on screen: in from below,
+       steady through the middle, faded as it leaves. Moving 6rem while the
+       paragraph beside it doesn't move at all is the parallax. */
+    .stat {
+      animation: drift linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+
+    /* Paragraphs settle in once, as they arrive, then hold still to be read.
+       Ending the range at cover 35% means they're finished well before the
+       middle of the screen, where the reading happens. */
+    .rise {
+      animation: rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 35%;
+    }
+
+    .turn {
+      animation: turn linear both;
+      animation-timeline: view();
+      animation-range: entry 20% cover 45%;
+    }
+
+    /* The map's own build lives in source-map.module.css, beside the map. */
+  }
+}
+
+
+@keyframes drift {
+  from {
+    opacity: 0;
+    transform: translateY(6rem);
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.2;
+    transform: translateY(-6rem);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes turn {
+  from {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes build {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
