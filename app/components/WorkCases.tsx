@@ -114,7 +114,7 @@ const CASES: Case[] = [
       "Moved documentation to where engineers and agents read it",
     ],
     Detail: DesignSystemCase,
-    wide: true,
+    wide: "extra",
   },
   {
     id: "steeds",
@@ -399,7 +399,7 @@ export default function WorkCases() {
         open={!!active}
         onClose={() => setOpenId(null)}
         label={active?.title}
-        wide={!!active?.wide}
+        wide={active?.wide ?? false}
       >
         {active && <CaseDetail c={active} />}
       </SidePanel>
